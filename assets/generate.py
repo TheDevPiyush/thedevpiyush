@@ -1,7 +1,11 @@
-"""Generates the animated SVG assets for the GitHub profile README.
+"""Generates the SVG assets for the GitHub profile README.
 
-Palette is taken from the original evening banner.
+    python assets/generate.py assets
+
+Banner and footer keep the sunset palette; the project cards use a flat,
+blue-accented palette with no heavy gradients.
 """
+import base64
 import math
 import random
 import sys
@@ -11,20 +15,44 @@ from xml.sax.saxutils import escape
 OUT = Path(sys.argv[1])
 (OUT / "projects").mkdir(parents=True, exist_ok=True)
 
+# sunset palette (banner + footer)
 INK = "#050a18"
-DEEP = "#0b1430"
-WINE = "#1c2a52"
-RUST = "#8a1c34"
 EMBER = "#c8283c"
 AMBER = "#ff5a4e"
 GOLD = "#ffb199"
 CREAM = "#ffe9e0"
-MUTED = "#a3b3d6"
-DIM = "#5a6a90"
+
+# card palette
+BG = "#0b1220"       # card surface
+BORDER = "#1e2a44"   # hairlines
+ACCENT = "#3b82f6"   # primary blue
+LIGHT = "#93c5fd"    # light blue for highlights
+TEXT = "#e6edf3"
+MUTED = "#9aa7bd"
+DIM = "#5b6b85"
 
 MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace"
 SERIF = "Georgia, 'Times New Roman', serif"
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+INTER = f"Inter, {SANS}"
+
+# Inter (SIL OFL, see fonts/OFL.txt), subset to Basic Latin + · — ↗ and embedded
+# as data URIs: GitHub shows the SVGs as images, which can't fetch web fonts.
+FONTS = Path(__file__).parent / "fonts"
+
+
+def inter_faces():
+    faces = []
+    for weight, name in [(400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold")]:
+        data = base64.b64encode((FONTS / f"Inter-{name}.woff2").read_bytes()).decode()
+        faces.append(
+            f"@font-face {{ font-family: Inter; font-weight: {weight}; "
+            f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}"
+        )
+    return "\n    ".join(faces)
+
+
+INTER_FACES = inter_faces()
 
 rnd = random.Random(7)
 
@@ -268,162 +296,51 @@ def banner():
 """
 
 
-# --------------------------------------------------------------------------
-# terminal "about" card
-# --------------------------------------------------------------------------
-
-def terminal():
-    W = 900
-    lines = [
-        ("cmd", "whoami"),
-        ("out", [("Piyush", CREAM), (" — full-stack developer · web & mobile", MUTED)]),
-        ("gap", None),
-        ("cmd", "cat about.txt"),
-        ("out", [("I build things for the web and mobile — from APIs to production-grade", MUTED)]),
-        ("out", [("systems, mostly in ", MUTED), ("TypeScript", AMBER), (" and sometimes ", MUTED), ("Python", AMBER), (".", MUTED)]),
-        ("out", [("Coding was the hobby before it became the career. ", MUTED), ("Music", GOLD), (" is the other one.", MUTED)]),
-        ("gap", None),
-        ("cmd", "echo $STATUS"),
-        ("out", [("●", "#7bd88f"), (" shipping things · open to interesting problems", MUTED)]),
-    ]
-    top = 74
-    lh = 26
-    char_w = 8.6
-    body = []
-    t = 0.5
-    y = top
-    for kind, val in lines:
-        if kind == "gap":
-            y += lh * 0.55
-            continue
-        if kind == "cmd":
-            n = len(val)
-            dur = max(0.35, n * 0.055)
-            body.append(
-                f'<g class="ln" style="animation-delay:{t:.2f}s">'
-                f'<text x="34" y="{y}" fill="{AMBER}">❯</text>'
-                f'<text x="56" y="{y}" fill="{CREAM}" class="typed" '
-                f'style="--w:{n * char_w + 4:.0f}px;animation-delay:{t:.2f}s;animation-duration:{dur:.2f}s;'
-                f'animation-timing-function:steps({n})">{escape(val)}</text></g>'
-            )
-            t += dur + 0.25
-        else:
-            spans = "".join(f'<tspan fill="{c}">{escape(s)}</tspan>' for s, c in val)
-            body.append(
-                f'<text x="56" y="{y}" class="ln" style="animation-delay:{t:.2f}s">{spans}</text>'
-            )
-            t += 0.12
-        y += lh
-    # trailing prompt with blinking cursor
-    body.append(
-        f'<g class="ln" style="animation-delay:{t:.2f}s"><text x="34" y="{y}" fill="{AMBER}">❯</text>'
-        f'<rect class="cursor" x="56" y="{y - 14}" width="9" height="18" fill="{CREAM}"/></g>'
-    )
-    H = y + 36
-
-    return f"""
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="about me terminal">
-  <title>about --me</title>
-  <defs>
-    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="{AMBER}" stop-opacity="0.55"/>
-      <stop offset="0.5" stop-color="{WINE}" stop-opacity="0.6"/>
-      <stop offset="1" stop-color="{AMBER}" stop-opacity="0.25"/>
-    </linearGradient>
-    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#111b38"/><stop offset="1" stop-color="#0d152d"/>
-    </linearGradient>
-    <radialGradient id="warm" cx="1" cy="0" r="1">
-      <stop offset="0" stop-color="{AMBER}" stop-opacity="0.10"/><stop offset="1" stop-color="{AMBER}" stop-opacity="0"/>
-    </radialGradient>
-    <clipPath id="win"><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14"/></clipPath>
-  </defs>
-  <style>
-    text {{ font-family: {MONO}; font-size: 15px; white-space: pre; }}
-    .ln {{ opacity: 0; animation: show .25s ease-out forwards; }}
-    @keyframes show {{ from {{ opacity: 0; transform: translateY(4px) }} to {{ opacity: 1; transform: none }} }}
-    .typed {{ clip-path: inset(0 100% 0 0); animation-name: type; animation-fill-mode: both; }}
-    @keyframes type {{ from {{ clip-path: inset(0 100% 0 0) }} to {{ clip-path: inset(0 0 0 0) }} }}
-    .cursor {{ animation: blink 1s steps(1) infinite; }}
-    @keyframes blink {{ 50% {{ opacity: 0 }} }}
-  </style>
-  <g clip-path="url(#win)">
-    <rect width="{W}" height="{H}" fill="#080e21"/>
-    <rect width="{W}" height="{H}" fill="url(#warm)"/>
-    <rect width="{W}" height="40" fill="url(#bar)"/>
-    <rect y="40" width="{W}" height="1" fill="{WINE}"/>
-    <circle cx="24" cy="20" r="6" fill="#ff5f57"/>
-    <circle cx="44" cy="20" r="6" fill="#febc2e"/>
-    <circle cx="64" cy="20" r="6" fill="#28c840"/>
-    <text x="{W / 2}" y="25" text-anchor="middle" fill="{DIM}" style="font-size:13px">piyush@dev: ~</text>
-    {''.join(body)}
-  </g>
-  <rect x="0.75" y="0.75" width="{W - 1.5}" height="{H - 1.5}" rx="14" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
-</svg>
-"""
-
 
 # --------------------------------------------------------------------------
 # project cards
 # --------------------------------------------------------------------------
 
-LANG = {"TypeScript": "#3178c6", "C": "#a8b9cc", "JavaScript": "#f1e05a"}
+LANG = {"TypeScript": "#3178c6", "C": "#a8b9cc", "JavaScript": "#f1e05a", "Python": "#3572a5"}
 
 
 def card(slug, title, kicker, desc_lines, lang, tags, delay):
     W, H = 440, 200
-    per = 2 * (W + H) - 4 * 14 + 2 * math.pi * 14  # rounded-rect perimeter
+    per = 2 * (W + H) - 4 * 12 + 2 * math.pi * 12  # rounded-rect perimeter
     desc = "".join(
         f'<text x="26" y="{98 + i * 21}" class="d">{escape(l)}</text>' for i, l in enumerate(desc_lines)
     )
     tag_svg = []
-    x = 26 + 18 + len(lang) * 7.2 + 16
+    x = 26 + 18 + len(lang) * 6.6 + 14
     for t in tags:
-        w = len(t) * 6.6 + 18
+        w = len(t) * 6.2 + 18
         tag_svg.append(
-            f'<rect x="{x:.1f}" y="164" width="{w:.1f}" height="20" rx="10" fill="{AMBER}" fill-opacity="0.08" '
-            f'stroke="{AMBER}" stroke-opacity="0.3"/>'
+            f'<rect x="{x:.1f}" y="164" width="{w:.1f}" height="20" rx="10" fill="{ACCENT}" fill-opacity="0.1" '
+            f'stroke="{ACCENT}" stroke-opacity="0.3"/>'
             f'<text x="{x + w / 2:.1f}" y="178" text-anchor="middle" class="tag">{escape(t)}</text>'
         )
         x += w + 8
     return f"""
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{escape(title)}">
   <title>{escape(title)}</title>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d1633"/><stop offset="1" stop-color="#070c1d"/>
-    </linearGradient>
-    <radialGradient id="warm" cx="1" cy="0" r="0.9">
-      <stop offset="0" stop-color="{AMBER}" stop-opacity="0.16"/><stop offset="1" stop-color="{AMBER}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="{GOLD}" stop-opacity="0"/>
-      <stop offset="1" stop-color="{GOLD}"/>
-    </linearGradient>
-  </defs>
   <style>
-    .k {{ font: 600 11px {MONO}; letter-spacing: 2px; fill: {AMBER}; }}
-    .t {{ font: 700 21px {SANS}; fill: {CREAM}; }}
-    .d {{ font: 400 13.5px {SANS}; fill: {MUTED}; }}
-    .l {{ font: 500 12px {MONO}; fill: {MUTED}; }}
-    .tag {{ font: 500 11px {MONO}; fill: {GOLD}; }}
-    .run {{ stroke-dasharray: 90 {per - 90:.1f}; animation: run 6s linear infinite; animation-delay: -{delay}s; }}
+    {INTER_FACES}
+    .k {{ font: 600 11px {INTER}; letter-spacing: 1.6px; fill: {ACCENT}; }}
+    .t {{ font: 700 22px {INTER}; letter-spacing: -0.3px; fill: {TEXT}; }}
+    .d {{ font: 400 13.5px {INTER}; fill: {MUTED}; }}
+    .l {{ font: 500 12px {INTER}; fill: {MUTED}; }}
+    .tag {{ font: 500 11px {INTER}; fill: {LIGHT}; }}
+    .run {{ stroke-dasharray: 80 {per - 80:.1f}; animation: run 7s linear infinite; animation-delay: -{delay}s; }}
     @keyframes run {{ to {{ stroke-dashoffset: -{per:.1f} }} }}
-    .in {{ animation: in .7s cubic-bezier(.2,.7,.2,1) both; }}
-    @keyframes in {{ from {{ opacity: 0; transform: translateY(8px) }} to {{ opacity: 1; transform: none }} }}
-    .pulse {{ animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }}
-    @keyframes pulse {{ 0%,100% {{ opacity: .5; transform: scale(1) }} 50% {{ opacity: 1; transform: scale(1.35) }} }}
   </style>
-  <rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="url(#bg)"/>
-  <rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="url(#warm)"/>
-  <rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="{WINE}" stroke-width="1.2"/>
-  <rect class="run" x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="{AMBER}" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
-  <g class="in">
+  <rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="{BG}" stroke="{BORDER}" stroke-width="1.2"/>
+  <rect class="run" x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="none" stroke="{ACCENT}" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+  <g>
     <text x="26" y="40" class="k">{escape(kicker)}</text>
     <text x="26" y="70" class="t">{escape(title)}</text>
     <text x="{W - 26}" y="40" text-anchor="end" class="k" style="fill:{DIM}">↗</text>
     {desc}
-    <circle class="pulse" cx="32" cy="174" r="5" fill="{LANG.get(lang, AMBER)}"/>
+    <circle cx="32" cy="174" r="5" fill="{LANG.get(lang, ACCENT)}"/>
     <text x="44" y="178" class="l">{escape(lang)}</text>
     {''.join(tag_svg)}
   </g>
@@ -432,15 +349,15 @@ def card(slug, title, kicker, desc_lines, lang, tags, delay):
 
 
 PROJECTS = [
+    ("codefrnd", "codefrnd", "PLATFORM · DEV TOOLS",
+     ["Browser-based coding platform: a real IDE for 7", "languages, sandboxed code execution with live",
+      "output, and daily coding streaks."], "TypeScript", ["sandbox", "redis"]),
     ("dating-app", "Dating App", "MOBILE · iOS & ANDROID",
      ["Full-fledged dating app with matching, stories,", "chat, voice & video calling and Razorpay",
       "autopay subscriptions."], "TypeScript", ["calls", "payments"]),
-    ("geofenced-erp", "Geofenced Face-ID ERP", "WEB · EDTECH",
-     ["Location & face-aware attendance for institutes.", "Teachers open short windows; students mark",
-      "attendance only when on campus and verified."], "TypeScript", ["face-id", "geofence"]),
-    ("pdb", "pDB", "SYSTEMS · DATABASE",
-     ["A lightweight NoSQL document database written", "entirely in C — exploring storage engines and",
-      "low-level database internals."], "C", ["storage", "nosql"]),
+    ("ludo", "Multiplayer Ludo", "GAME · iOS & ANDROID",
+     ["Real-time online Ludo for Android & iOS, with", "live game rooms over Socket.IO and in-game",
+      "voice chat via WebRTC."], "TypeScript", ["socket.io", "webrtc"]),
     ("linkedin-autopilot", "LinkedIn Autopilot", "AUTOMATION · AI",
      ["Server-only system that picks trending topics,", "writes curated posts, generates matching AI",
       "visuals and publishes them daily."], "TypeScript", ["ai", "cron"]),
@@ -448,34 +365,8 @@ PROJECTS = [
 
 
 # --------------------------------------------------------------------------
-# divider + footer
+# footer
 # --------------------------------------------------------------------------
-
-def divider():
-    W, H = 1200, 24
-    return f"""
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
-  <defs>
-    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="{AMBER}" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="{AMBER}" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="{AMBER}" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="spark" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="{CREAM}"/><stop offset="0.4" stop-color="{GOLD}" stop-opacity="0.6"/>
-      <stop offset="1" stop-color="{AMBER}" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <style>
-    .spark {{ animation: sweep 5s cubic-bezier(.45,0,.55,1) infinite; }}
-    @keyframes sweep {{ 0% {{ transform: translateX(200px); opacity: 0 }} 15%,85% {{ opacity: 1 }} 100% {{ transform: translateX(1000px); opacity: 0 }} }}
-  </style>
-  <rect x="0" y="{H / 2 - 0.5}" width="{W}" height="1" fill="url(#line)"/>
-  <ellipse class="spark" cx="0" cy="{H / 2}" rx="60" ry="3" fill="url(#spark)"/>
-  <circle cx="{W / 2}" cy="{H / 2}" r="3" fill="{AMBER}" opacity="0.8"/>
-</svg>
-"""
-
 
 def footer():
     W, H = 1200, 170
@@ -540,8 +431,6 @@ def footer():
 
 
 write("banner.svg", banner())
-write("about.svg", terminal())
-write("divider.svg", divider())
 write("footer.svg", footer())
 for i, (slug, *rest) in enumerate(PROJECTS):
-    write(f"projects/{slug}.svg", card(slug, *rest, delay=i * 1.5))
+    write(f"projects/{slug}.svg", card(slug, *rest, delay=i * 1.75))
